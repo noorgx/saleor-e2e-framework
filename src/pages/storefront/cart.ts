@@ -12,9 +12,15 @@ export class CartDrawer {
     this.subtotal = this.dialog.getByText('Subtotal').locator('xpath=following-sibling::*[1]');
   }
 
+  /**
+   * Navigation waits only for the first byte, so the button can be clicked before React
+   * hydrates it and the click does nothing (seen once in CI). Retry until the bag opens.
+   */
   async open(): Promise<void> {
-    await this.page.getByTestId('CartNavItem').click();
-    await expect(this.dialog).toBeVisible();
+    await expect(async () => {
+      await this.page.getByTestId('CartNavItem').click();
+      await expect(this.dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
   }
 
   line(name: string): Locator {

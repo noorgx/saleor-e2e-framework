@@ -1,5 +1,6 @@
 import { env, storefrontPath } from '../../src/env';
 import { expect, test } from '../../src/fixtures';
+import { CartDrawer } from '../../src/pages/storefront/cart';
 
 /**
  * Screenshot comparison on seeded, stable pages. Baselines are Linux (CI) renders,
@@ -23,10 +24,9 @@ test.describe('visual regression', () => {
 
   test('storefront empty bag', async ({ page }) => {
     await page.goto(`${env.storefrontUrl}${storefrontPath()}`, { waitUntil: 'commit' });
-    await page.getByTestId('CartNavItem').click();
-    const bag = page.getByRole('dialog', { name: 'Your Bag' });
-    await expect(bag).toBeVisible();
-    await expect(bag).toHaveScreenshot('storefront-empty-bag.png');
+    const cart = new CartDrawer(page);
+    await cart.open();
+    await expect(cart.dialog).toHaveScreenshot('storefront-empty-bag.png');
   });
 
   test('dashboard sign-in', async ({ browser }) => {

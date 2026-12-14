@@ -1,5 +1,6 @@
 import { env, storefrontPath } from '../../src/env';
 import { expect, test } from '../../src/fixtures';
+import { CartDrawer } from '../../src/pages/storefront/cart';
 import { expectNoNewA11yViolations } from '../../src/support/a11y';
 import { KNOWN_DASHBOARD, KNOWN_STOREFRONT } from './known-issues';
 
@@ -18,8 +19,7 @@ test.describe('accessibility (axe, WCAG 2.1 AA)', () => {
 
   test('storefront bag', async ({ page }, testInfo) => {
     await page.goto(`${env.storefrontUrl}${storefrontPath()}`, { waitUntil: 'commit' });
-    await page.getByTestId('CartNavItem').click();
-    await expect(page.getByRole('dialog', { name: 'Your Bag' })).toBeVisible();
+    await new CartDrawer(page).open();
     await expectNoNewA11yViolations(page, testInfo, KNOWN_STOREFRONT, '[role="dialog"]');
   });
 
