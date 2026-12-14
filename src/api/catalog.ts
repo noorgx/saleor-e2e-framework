@@ -4,38 +4,51 @@ import type { SaleorApi } from './saleor';
 export type CreatedProduct = { id: string; variantId: string; name: string; slug: string; sku: string; price: number };
 
 type Ids = { channelId: string; warehouseId: string; categoryId: string; productTypeId: string };
-let cached: Ids | undefined;
+let cached: Promise<Ids> | undefined;
+
+const PRODUCT_TYPE_QUERY = `{ productTypes(first: 1, filter: { search: "E2E simple" }) { edges { node { id } } } }`;
 
 /**
  * Looks up (and creates once) what every test product needs: the channel, a warehouse
- * in it, a category and a product type without variant attributes.
+ * in it, a category and a product type without variant attributes. One lookup per
+ * process; parallel workers can still race on the create, so a failed create is
+ * followed by a second lookup (the other worker won).
  */
-export const catalogIds = async (api: SaleorApi): Promise<Ids> => {
-  if (cached) return cached;
-  const d = await api.gql<{
-    channel: { id: string; warehouses: { id: string }[] };
-    categories: { edges: { node: { id: string } }[] };
-    productTypes: { edges: { node: { id: string } }[] };
-  }>(
-    `query($channel: String!) {
-      channel(slug: $channel) { id warehouses { id } }
-      categories(first: 1) { edges { node { id } } }
-      productTypes(first: 1, filter: { search: "E2E simple" }) { edges { node { id } } }
-    }`,
+export const catalogIds = (api: SaleorApi): Promise<Ids> => {
+  cached ??= lookupIds(api).catch((e) => {
+    cached = undefined;
+    throw e;
+  });
+  return cached;
+};
+
+const lookupIds = async (api: SaleorApi): Promise<Ids> => {
+  const d = await api.gql<{ channel: { id: string; warehouses: { id: string }[] }; categories: { edges: { node: { id: string } }[] } }>(
+    `query($channel: String!) { channel(slug: $channel) { id warehouses { id } } categories(first: 1) { edges { node { id } } } }`,
     { channel: env.channel },
   );
-  let productTypeId = d.productTypes.edges[0]?.node.id;
-  if (!productTypeId) {
-    const r = await api.mutate<{ productTypeCreate: { productType: { id: string } } }>(
-      `mutation { productTypeCreate(input: { name: "E2E simple", slug: "e2e-simple", kind: NORMAL, hasVariants: false, isShippingRequired: true }) { productType { id } errors { field message } } }`,
-    );
-    productTypeId = r.productTypeCreate.productType.id;
-  }
   const warehouseId = d.channel.warehouses[0]?.id;
   const categoryId = d.categories.edges[0]?.node.id;
   if (!warehouseId || !categoryId) throw new Error('seed data missing: run scripts/seed.sh');
-  cached = { channelId: d.channel.id, warehouseId, categoryId, productTypeId };
-  return cached;
+  return { channelId: d.channel.id, warehouseId, categoryId, productTypeId: await productTypeId(api) };
+};
+
+const findProductType = async (api: SaleorApi): Promise<string | undefined> =>
+  (await api.gql<{ productTypes: { edges: { node: { id: string } }[] } }>(PRODUCT_TYPE_QUERY)).productTypes.edges[0]?.node.id;
+
+const productTypeId = async (api: SaleorApi): Promise<string> => {
+  const found = await findProductType(api);
+  if (found) return found;
+  try {
+    const r = await api.mutate<{ productTypeCreate: { productType: { id: string } } }>(
+      `mutation { productTypeCreate(input: { name: "E2E simple", slug: "e2e-simple", kind: NORMAL, hasVariants: false, isShippingRequired: true }) { productType { id } errors { field message } } }`,
+    );
+    return r.productTypeCreate.productType.id;
+  } catch (e) {
+    const winner = await findProductType(api);
+    if (winner) return winner;
+    throw e;
+  }
 };
 
 /** A published, purchasable product with stock, unique per test run. */
