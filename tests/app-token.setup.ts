@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { SaleorApi } from './api/saleor';
+import { test as setup } from '@playwright/test';
+import { SaleorApi } from '../src/api/saleor';
 
 const TOKEN_FILE = '.auth/app-token.txt';
 
@@ -8,7 +9,7 @@ const TOKEN_FILE = '.auth/app-token.txt';
  * logins per IP; logging in from every worker trips it. App tokens do not expire
  * and are the intended way for automation to call the API.
  */
-export default async function globalSetup(): Promise<void> {
+setup('saleor app token', async () => {
   mkdirSync('.auth', { recursive: true });
   if (existsSync(TOKEN_FILE)) {
     const token = readFileSync(TOKEN_FILE, 'utf8').trim();
@@ -26,4 +27,4 @@ export default async function globalSetup(): Promise<void> {
   );
   writeFileSync(TOKEN_FILE, res.appCreate.authToken);
   process.env.SALEOR_APP_TOKEN = res.appCreate.authToken;
-}
+});

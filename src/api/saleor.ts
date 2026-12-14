@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { env } from '../env';
 
 type GraphQLError = { message: string };
@@ -16,8 +17,10 @@ export class SaleorApi {
   ) {}
 
   /** Token from global setup (an app token); falls back to a staff login. */
+  /** App token written by the setup project (tests/app-token.setup.ts); else a staff login. */
   static async forTests(): Promise<SaleorApi> {
-    const token = process.env.SALEOR_APP_TOKEN;
+    const file = '.auth/app-token.txt';
+    const token = process.env.SALEOR_APP_TOKEN ?? (existsSync(file) ? readFileSync(file, 'utf8').trim() : undefined);
     return token ? new SaleorApi(token) : SaleorApi.asAdmin();
   }
 

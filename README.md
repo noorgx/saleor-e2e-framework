@@ -40,13 +40,13 @@ Test automation for [Saleor](https://github.com/saleor/saleor), an open-source c
 
 Local run on one laptop, Saleor in Docker, storefront `next start`. Showcase numbers.
 
-| Run                                                                            | Result                                                 | Time                                               |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------- |
-| Playwright blocking suites (setup, unit, storefront, dashboard, journey, a11y) | 35 passed, 0 skipped                                   | 94 s (60 s of it waiting on Saleor's search index) |
-| Cypress component + e2e                                                        | 12 passed                                              | 35 s                                               |
-| Burn-in x5, no retries, before fix                                             | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s                                               |
-| Burn-in x5, no retries, after fix                                              | 116 of 116 passed, 0 flaky                             | 71 s                                               |
-| New product to searchable (Saleor beat job)                                    | 40 to 60 s measured                                    |                                                    |
+| Run                                                                            | Result                                                 | Time                                                          |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------- |
+| Playwright blocking suites (setup, unit, storefront, dashboard, journey, a11y) | 36 passed, 0 skipped                                   | 19 to 94 s (2 search tests wait 0 to 60 s for Saleor's index) |
+| Cypress component + e2e                                                        | 12 passed                                              | 35 s                                                          |
+| Burn-in x5, no retries, before fix                                             | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s                                                          |
+| Burn-in x5, no retries, after fix                                              | 116 of 116 passed, 0 flaky                             | 71 s                                                          |
+| New product to searchable (Saleor beat job)                                    | 40 to 60 s measured                                    |                                                               |
 
 ## Findings in Saleor
 

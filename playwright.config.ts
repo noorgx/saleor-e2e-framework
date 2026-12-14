@@ -14,7 +14,6 @@ const CI = Boolean(process.env.CI);
  */
 export default defineConfig({
   testDir: './tests',
-  globalSetup: './src/global-setup.ts',
   fullyParallel: true,
   forbidOnly: CI,
   retries: CI ? 2 : 0, // a pass on retry is reported as flaky, not hidden
@@ -44,10 +43,19 @@ export default defineConfig({
     {
       name: 'storefront',
       testDir: './tests/storefront',
+      dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], baseURL: env.storefrontUrl },
     },
     ...(CI
-      ? [{ name: 'storefront-firefox', testDir: './tests/storefront', grep: /@smoke/, use: { ...devices['Desktop Firefox'], baseURL: env.storefrontUrl } }]
+      ? [
+          {
+            name: 'storefront-firefox',
+            testDir: './tests/storefront',
+            dependencies: ['setup'],
+            grep: /@smoke/,
+            use: { ...devices['Desktop Firefox'], baseURL: env.storefrontUrl },
+          },
+        ]
       : []),
     {
       name: 'dashboard',
