@@ -52,7 +52,7 @@ Local run on one laptop, Saleor in Docker, storefront `next start`. Showcase num
 
 ## Findings in Saleor
 
-Found while building the suite; logged for upstream, worked around here.
+Found while building the suite; written up as bug reports in `docs/bugs/`, worked around here.
 
 1. **Storefront streams stay open.** Home and PDP responses stay open 60 to 90 s, the search page over 300 s, after all content rendered. `load` waits time out.
 2. **Unknown product returns 200, not 404,** and the not-found page carries 3 robots tags: two `noindex`, one `index, follow`.
@@ -83,6 +83,7 @@ npm run cy:component && npm run cy:run
 
 - Diagrams (draw.io, 9 pages): `docs/diagrams/architecture.drawio`, PNGs beside it; source `scripts/generate_diagrams.py`
 - ADRs: `docs/adr/` (tools, system under test, payments, streaming pages, flaky detection, baselines)
+- Test plan: `docs/test-plan.md`; test cases: `docs/test-cases.md` (49, traced to spec files); bug reports: `docs/bugs/` (6)
 
 ## Next
 
