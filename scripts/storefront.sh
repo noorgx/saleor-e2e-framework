@@ -7,10 +7,13 @@ DIR=".sut/storefront"
 PORT="${STOREFRONT_PORT:-3000}"
 
 if [ ! -d "$DIR/.git" ]; then
-  git clone --filter=blob:none https://github.com/saleor/storefront.git "$DIR"
+  # The CI cache may have restored .next already, so init in place instead of cloning.
+  mkdir -p "$DIR"
+  git -C "$DIR" init --quiet
+  git -C "$DIR" remote add origin https://github.com/saleor/storefront.git
 fi
-git -C "$DIR" fetch --quiet origin "$STOREFRONT_REF" || true
-git -C "$DIR" checkout --quiet "$STOREFRONT_REF"
+git -C "$DIR" fetch --quiet --depth 1 origin "$STOREFRONT_REF"
+git -C "$DIR" checkout --quiet --force FETCH_HEAD
 
 cat > "$DIR/.env.local" <<ENV
 NEXT_PUBLIC_SALEOR_API_URL=${SALEOR_API_URL:-http://localhost:8000/graphql/}
