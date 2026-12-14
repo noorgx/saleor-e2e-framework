@@ -27,7 +27,10 @@ export class ProductListPage extends DashboardPage {
 
   /** Tiles show the thumbnail (alt = name) or, without media, the name as text. */
   tile(name: string): Locator {
-    return this.page.getByRole('img', { name, exact: true }).or(this.page.getByText(name, { exact: true })).first();
+    return this.page
+      .getByRole('img', { name, exact: true })
+      .or(this.page.getByText(name, { exact: true }))
+      .first();
   }
 }
 

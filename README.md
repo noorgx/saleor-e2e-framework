@@ -11,42 +11,42 @@ Test automation for [Saleor](https://github.com/saleor/saleor), an open-source c
 
 ## What is covered
 
-| Suite | Tests | What it checks |
-|---|---|---|
-| Storefront | 16 (+3 smoke on Firefox in CI) | home, nav, PDP, not-found, search, bag (add, quantity, remove, reload), out of stock, checkout contact, email validation, shipping choice and total, payment step without a payment app |
-| Dashboard | 8 | wrong password, signed-out redirect, product search, rename seen by a shopper, empty name blocked, delete, order fulfil |
-| Journey | 1 | shopper fills bag and checkout in the storefront, order paid, staff fulfil in the dashboard, API says FULFILLED |
-| Accessibility | 5 | axe WCAG 2.1 AA on 3 storefront and 2 dashboard views, against a reviewed baseline |
-| Visual | 3 | PDP, empty bag, dashboard sign-in; Linux baselines, 1% pixel tolerance |
-| Cypress component | 7 | storefront Button, Checkbox, Badge, DiscountPercentLabel, Accordion, axe on mounted components |
-| Cypress e2e | 5 | dashboard sidebar navigation, a11y, tile search, product page vs API, unknown product |
-| Unit | 4 | flaky-report logic |
+| Suite             | Tests                          | What it checks                                                                                                                                                                          |
+| ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Storefront        | 16 (+3 smoke on Firefox in CI) | home, nav, PDP, not-found, search, bag (add, quantity, remove, reload), out of stock, checkout contact, email validation, shipping choice and total, payment step without a payment app |
+| Dashboard         | 8                              | wrong password, signed-out redirect, product search, rename seen by a shopper, empty name blocked, delete, order fulfil                                                                 |
+| Journey           | 1                              | shopper fills bag and checkout in the storefront, order paid, staff fulfil in the dashboard, API says FULFILLED                                                                         |
+| Accessibility     | 5                              | axe WCAG 2.1 AA on 3 storefront and 2 dashboard views, against a reviewed baseline                                                                                                      |
+| Visual            | 3                              | PDP, empty bag, dashboard sign-in; Linux baselines, 1% pixel tolerance                                                                                                                  |
+| Cypress component | 7                              | storefront Button, Checkbox, Badge, DiscountPercentLabel, Accordion, axe on mounted components                                                                                          |
+| Cypress e2e       | 5                              | dashboard sidebar navigation, a11y, tile search, product page vs API, unknown product                                                                                                   |
+| Unit              | 4                              | flaky-report logic                                                                                                                                                                      |
 
 ## How it works
 
-| Concern | How |
-|---|---|
-| Test data | fixtures create a product per test through the GraphQL API (unique name, price, stock) and delete it after, pass or fail |
-| Login limits | Saleor blocks an IP after repeated logins; one UI login per run (`storageState`), one app token for API calls, one Cypress login per run (`cy.task`) |
-| Streaming pages | storefront responses can stay open 60 to 300 s; navigation waits for the first byte, then for elements (ADR 4) |
-| Payments | storefront needs a payment app for Pay; journeys pay with Saleor's dummy gateway via the API (ADR 3) |
-| Async search | Saleor indexes in a periodic job; tests wait until the API's search finds the product, then search once in the UI |
-| Console errors | an auto fixture fails any test whose page logs an unexpected error; known upstream ones allowlisted with a reason |
-| Flaky tests | CI retries 2x and marks pass-on-retry as flaky; `flaky-report.ts` fails the build over 5% for non-quarantined tests; nightly burn-in 5x with no retries (ADR 5) |
-| Baselines | visual: Linux renders from the Playwright image; a11y: known upstream rules listed with reasons, any new rule fails (ADR 6) |
-| Isolation | every CI job starts its own Saleor in Docker; versions pinned |
+| Concern         | How                                                                                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Test data       | fixtures create a product per test through the GraphQL API (unique name, price, stock) and delete it after, pass or fail                                        |
+| Login limits    | Saleor blocks an IP after repeated logins; one UI login per run (`storageState`), one app token for API calls, one Cypress login per run (`cy.task`)            |
+| Streaming pages | storefront responses can stay open 60 to 300 s; navigation waits for the first byte, then for elements (ADR 4)                                                  |
+| Payments        | storefront needs a payment app for Pay; journeys pay with Saleor's dummy gateway via the API (ADR 3)                                                            |
+| Async search    | Saleor indexes in a periodic job; tests wait until the API's search finds the product, then search once in the UI                                               |
+| Console errors  | an auto fixture fails any test whose page logs an unexpected error; known upstream ones allowlisted with a reason                                               |
+| Flaky tests     | CI retries 2x and marks pass-on-retry as flaky; `flaky-report.ts` fails the build over 5% for non-quarantined tests; nightly burn-in 5x with no retries (ADR 5) |
+| Baselines       | visual: Linux renders from the Playwright image; a11y: known upstream rules listed with reasons, any new rule fails (ADR 6)                                     |
+| Isolation       | every CI job starts its own Saleor in Docker; versions pinned                                                                                                   |
 
 ## Numbers
 
 Local run on one laptop, Saleor in Docker, storefront `next start`. Showcase numbers.
 
-| Run | Result | Time |
-|---|---|---|
-| Playwright blocking suites (setup, unit, storefront, dashboard, journey, a11y) | 35 passed, 0 skipped | 94 s (60 s of it waiting on Saleor's search index) |
-| Cypress component + e2e | 12 passed | 35 s |
-| Burn-in x5, no retries, before fix | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s |
-| Burn-in x5, no retries, after fix | 116 of 116 passed, 0 flaky | 71 s |
-| New product to searchable (Saleor beat job) | 40 to 60 s measured | |
+| Run                                                                            | Result                                                 | Time                                               |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------- |
+| Playwright blocking suites (setup, unit, storefront, dashboard, journey, a11y) | 35 passed, 0 skipped                                   | 94 s (60 s of it waiting on Saleor's search index) |
+| Cypress component + e2e                                                        | 12 passed                                              | 35 s                                               |
+| Burn-in x5, no retries, before fix                                             | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s                                               |
+| Burn-in x5, no retries, after fix                                              | 116 of 116 passed, 0 flaky                             | 71 s                                               |
+| New product to searchable (Saleor beat job)                                    | 40 to 60 s measured                                    |                                                    |
 
 ## Findings in Saleor
 
