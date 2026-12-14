@@ -46,6 +46,8 @@ Local run on one laptop, Saleor in Docker, storefront `next start`. Showcase num
 | Cypress component + e2e                                                        | 12 passed                                              | 35 s                                                          |
 | Burn-in x5, no retries, before fix                                             | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s                                                          |
 | Burn-in x5, no retries, after fix                                              | 116 of 116 passed, 0 flaky                             | 71 s                                                          |
+| CI: 3 Playwright shards (Chrome, Firefox smoke, visual) + Cypress, merged      | 42 passed, 0 flaky                                     | about 11 min wall clock                                       |
+| CI burn-in x5, no retries                                                      | 117 passed, 0 flaky                                    | 5.8 min                                                       |
 | New product to searchable (Saleor beat job)                                    | 40 to 60 s measured                                    |                                                               |
 
 ## Findings in Saleor
