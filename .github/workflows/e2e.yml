@@ -50,10 +50,16 @@ jobs:
         run: echo "SHARD=$(echo '${{ matrix.shard }}' | tr / -)" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: blob-${{ env.SHARD }}, path: blob-report, retention-days: 7 }
+        with:
+          name: blob-${{ env.SHARD }}
+          path: blob-report
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: allure-pw-${{ env.SHARD }}, path: allure-results, retention-days: 7 }
+        with:
+          name: allure-pw-${{ env.SHARD }}
+          path: allure-results
+          retention-days: 7
       - name: Saleor and storefront logs on failure
         if: failure()
         run: |
@@ -152,4 +158,9 @@ jobs:
       - run: npx tsx scripts/flaky-report.ts burn-in.json --threshold 0
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
-        with: { name: burn-in, path: [burn-in.json, flaky-report.json], retention-days: 30 }
+        with:
+          name: burn-in
+          path: |
+            burn-in.json
+            flaky-report.json
+          retention-days: 30
