@@ -1,0 +1,155 @@
+name: e2e
+
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: '0 3 * * *' }] # nightly burn-in
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: 'true'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx biome ci .
+      - run: npx tsc --noEmit
+      - name: Unit tests (flaky report logic)
+        run: npx playwright test --project=unit
+
+  playwright:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
+      - uses: ./.github/actions/sut
+      - name: Playwright shard ${{ matrix.shard }}
+        run: npx playwright test --shard=${{ matrix.shard }} --project=setup --project=storefront --project=storefront-firefox --project=dashboard --project=journeys --project=visual --project=a11y
+      - name: Name shard artifacts
+        if: ${{ !cancelled() }}
+        run: echo "SHARD=$(echo '${{ matrix.shard }}' | tr / -)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: blob-${{ env.SHARD }}, path: blob-report, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: allure-pw-${{ env.SHARD }}, path: allure-results, retention-days: 7 }
+      - name: Saleor and storefront logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker/compose.yml logs --tail 200 api worker beat
+          tail -200 storefront.log || true
+
+  cypress:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - uses: ./.github/actions/sut
+      - name: Cypress component tests (storefront components)
+        run: npx cypress run --component --browser chrome
+      - name: Cypress e2e (dashboard)
+        run: npx cypress run --e2e --browser chrome
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: allure-cy, path: allure-results, retention-days: 7 }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: cypress-screenshots, path: cypress/screenshots, retention-days: 7 }
+
+  report:
+    needs: [playwright, cypress]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { pattern: blob-*, path: all-blob-reports, merge-multiple: true }
+      - uses: actions/download-artifact@v4
+        with: { pattern: allure-*, path: allure-results, merge-multiple: true }
+      - name: Merge shard reports (HTML + JSON)
+        run: PLAYWRIGHT_JSON_OUTPUT_NAME=results.json npx playwright merge-reports --reporter=html,json all-blob-reports
+      - name: Flaky tests (retries that passed)
+        run: npx tsx scripts/flaky-report.ts results.json --threshold 0.05
+      - name: Allure report
+        if: ${{ !cancelled() }}
+        run: npx allure generate allure-results --clean -o allure-report
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: reports
+          path: |
+            playwright-report
+            allure-report
+            results.json
+            flaky-report.json
+          retention-days: 14
+
+  quarantine:
+    # Known-flaky tests run here, never blocking; their results feed the flaky report.
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/sut
+      - name: Quarantined tests, 3 repeats
+        env: { INCLUDE_QUARANTINE: '1', PLAYWRIGHT_JSON_OUTPUT_NAME: quarantine.json }
+        run: npx playwright test --grep @quarantine --repeat-each=3 --retries=0 --reporter=json,list || true
+      - run: npx tsx scripts/flaky-report.ts quarantine.json || true
+
+  burn-in:
+    # Nightly: every stable test 5 times without retries; anything that fails once is flaky.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: ./.github/actions/sut
+      - name: Burn-in, 5 repeats, no retries
+        env: { PLAYWRIGHT_JSON_OUTPUT_NAME: burn-in.json }
+        run: npx playwright test --project=setup --project=storefront --project=dashboard --project=journeys --grep-invert "@slow|@quarantine" --repeat-each=5 --retries=0 --reporter=json,list || true
+      - run: npx tsx scripts/flaky-report.ts burn-in.json --threshold 0
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: burn-in, path: [burn-in.json, flaky-report.json], retention-days: 30 }

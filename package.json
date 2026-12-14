@@ -1,0 +1,39 @@
+{
+  "name": "saleor-e2e-framework",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "sut:up": "docker compose -f docker/compose.yml up -d --wait",
+    "sut:seed": "bash scripts/seed.sh",
+    "sut:storefront": "bash scripts/storefront.sh",
+    "test": "playwright test",
+    "test:storefront": "playwright test --project=storefront",
+    "test:dashboard": "playwright test --project=dashboard",
+    "test:visual": "playwright test --project=visual",
+    "test:a11y": "playwright test --project=a11y",
+    "test:burn-in": "playwright test --project=setup --project=storefront --project=dashboard --project=journeys --grep-invert \"@slow|@quarantine\" --repeat-each=5 --retries=0",
+    "cy:run": "cypress run --e2e",
+    "cy:component": "cypress run --component",
+    "report:allure": "allure generate allure-results --clean -o allure-report",
+    "report:flaky": "tsx scripts/flaky-report.ts",
+    "lint": "biome ci . && tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "allure-commandline": "^2.46.2",
+    "allure-cypress": "^3.16.0",
+    "allure-playwright": "^3.16.0",
+    "axe-core": "^4.14.1",
+    "cypress": "^16.5.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.2"
+  }
+}

@@ -1,0 +1,85 @@
+# System under test: Saleor API, worker and dashboard, pinned versions.
+# Mirrors saleor/saleor-platform (official compose), trimmed for test runs.
+name: saleor-sut
+
+x-saleor-env: &saleor-env
+  DATABASE_URL: postgres://saleor:saleor@db:5432/saleor
+  CACHE_URL: redis://cache:6379/0
+  CELERY_BROKER_URL: redis://cache:6379/1
+  SECRET_KEY: e2e-only-not-secret
+  DEFAULT_FROM_EMAIL: noreply@example.com
+  EMAIL_URL: smtp://mailpit:1025
+  DEFAULT_CHANNEL_SLUG: default-channel
+  HTTP_IP_FILTER_ALLOW_LOOPBACK_IPS: "True"
+  HTTP_IP_FILTER_ENABLED: "False"
+  DASHBOARD_URL: http://localhost:9000/
+  ALLOWED_HOSTS: localhost,127.0.0.1,api
+  ALLOWED_CLIENT_HOSTS: localhost,127.0.0.1
+  PUBLIC_URL: http://localhost:8000/
+  # Faster test runs: no rate limiting on token creation, no telemetry
+  ENABLE_DEBUG_TOOLBAR: "False"
+
+services:
+  # One-shot: schema first. The worker's embedded beat crashes for good on a missing
+  # table, and then periodic jobs (search indexing) never run.
+  migrate:
+    image: ghcr.io/saleor/saleor:${SALEOR_VERSION:-3.23.54}
+    command: python manage.py migrate --no-input
+    environment: *saleor-env
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    image: ghcr.io/saleor/saleor:${SALEOR_VERSION:-3.23.54}
+    ports: ["8000:8000"]
+    environment: *saleor-env
+    volumes: [media:/app/media]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      cache: { condition: service_started }
+    healthcheck:
+      test: ["CMD-SHELL", 'python -c "import urllib.request;urllib.request.urlopen(\"http://localhost:8000/health/\")"']
+      interval: 5s
+      retries: 60
+
+  worker:
+    image: ghcr.io/saleor/saleor:${SALEOR_VERSION:-3.23.54}
+    command: celery -A saleor --app=saleor.celeryconf:app worker --loglevel=warning
+    environment: *saleor-env
+    volumes: [media:/app/media]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      cache: { condition: service_started }
+
+  # Periodic jobs (search indexing every 20-60 s, order expiry). Separate process:
+  # embedded `worker -B` is for development and died silently here.
+  beat:
+    image: ghcr.io/saleor/saleor:${SALEOR_VERSION:-3.23.54}
+    command: celery -A saleor --app=saleor.celeryconf:app beat --scheduler saleor.schedulers.schedulers.DatabaseScheduler --loglevel=info
+    environment: *saleor-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      cache: { condition: service_started }
+
+  dashboard:
+    image: ghcr.io/saleor/saleor-dashboard:${DASHBOARD_VERSION:-3.23.47}
+    ports: ["9000:80"]
+    environment:
+      API_URL: http://localhost:8000/graphql/
+
+  db:
+    image: postgres:15-alpine
+    environment: { POSTGRES_USER: saleor, POSTGRES_PASSWORD: saleor, POSTGRES_DB: saleor }
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "saleor"], interval: 3s, retries: 40 }
+
+  cache:
+    image: valkey/valkey:8.1-alpine
+
+  mailpit:
+    image: axllent/mailpit
+    ports: ["8025:8025"]
+
+volumes:
+  db:
+  media:

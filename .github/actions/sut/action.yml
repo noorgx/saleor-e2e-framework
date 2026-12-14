@@ -1,0 +1,31 @@
+name: Start Saleor under test
+description: Saleor API, worker, beat and dashboard in Docker, sample data, storefront built and started.
+inputs:
+  storefront-ref:
+    description: Pinned saleor/storefront commit
+    default: 61673d282c988ac92ec9a3a2bb55b9588017e41d
+runs:
+  using: composite
+  steps:
+    - name: Start Saleor
+      shell: bash
+      run: docker compose -f docker/compose.yml up -d --wait
+    - name: Seed sample catalog and admin
+      shell: bash
+      run: bash scripts/seed.sh
+    - name: Cache storefront build
+      uses: actions/cache@v4
+      with:
+        path: |
+          .sut/storefront/.next
+          ~/.local/share/pnpm/store
+        key: storefront-${{ inputs.storefront-ref }}-${{ runner.os }}
+    - name: Build and start storefront
+      shell: bash
+      env:
+        STOREFRONT_REF: ${{ inputs.storefront-ref }}
+        START: '0'
+      run: |
+        bash scripts/storefront.sh
+        (cd .sut/storefront && nohup npx --yes pnpm@10.28.1 start > ../../storefront.log 2>&1 &)
+        curl -s --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null -w "storefront %{http_code}\n" http://localhost:3000/en/default-channel --max-time 5 || true
