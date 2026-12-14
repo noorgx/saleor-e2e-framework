@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": [
+      "cypress",
+      "node"
+    ],
+    "paths": {
+      "@/*": [
+        "../.sut/storefront/src/*"
+      ],
+      "react": [
+        "../.sut/storefront/node_modules/@types/react"
+      ],
+      "react/*": [
+        "../.sut/storefront/node_modules/@types/react/*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../cypress.config.ts"
+  ]
+}
