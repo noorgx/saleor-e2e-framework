@@ -22,6 +22,16 @@ Test automation for [Saleor](https://github.com/saleor/saleor), an open-source c
 | Cypress e2e       | 5                              | dashboard sidebar navigation, a11y, tile search, product page vs API, unknown product                                                                                                   |
 | Unit              | 4                              | flaky-report logic                                                                                                                                                                      |
 
+## Screenshots
+
+Reports from the latest green CI run (artifact `reports`, Saleor 3.23.54 started inside the job), plus the committed visual baselines.
+
+|                                                                                                                                            |                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| ![Playwright report](docs/screenshots/01-pw-report.png) **Playwright HTML report:** 42 of 42 passed across 3 shards, tags per suite        | ![Test steps](docs/screenshots/02-pw-test-steps.png) **A dashboard test:** fulfil a paid order, every step timed                    |
+| ![Allure overview](docs/screenshots/03-allure-overview.png) **Allure:** 50 test cases from Playwright and Cypress, 100%                    | ![Allure timeline](docs/screenshots/04-allure-timeline.png) **Allure timeline:** workers running in parallel                        |
+| ![PDP baseline](tests/visual/pages.spec.ts-snapshots/storefront-pdp-visual-linux.png) **Visual baseline:** storefront product page (Linux) | ![Dashboard baseline](tests/visual/pages.spec.ts-snapshots/dashboard-login-visual-linux.png) **Visual baseline:** dashboard sign-in |
+
 ## How it works
 
 | Concern         | How                                                                                                                                                             |
