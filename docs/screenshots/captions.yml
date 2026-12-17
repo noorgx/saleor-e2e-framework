@@ -1,0 +1,4 @@
+01-pw-report.png: "Playwright HTML report: 42 of 42 passed across 3 shards, tags per suite"
+02-pw-test-steps.png: "A dashboard test: fulfil a paid order, every step timed"
+03-allure-overview.png: "Allure: 50 test cases from Playwright and Cypress, 100%"
+04-allure-timeline.png: "Allure timeline: workers running in parallel"

@@ -1,15 +1,29 @@
-# Saleor E2E Framework
+# Saleor E2E Framework: Playwright and Cypress suites for an open-source shop
 
-Test automation for [Saleor](https://github.com/saleor/saleor), an open-source commerce platform, self-hosted from pinned versions: Next.js storefront, React dashboard, GraphQL API. Showcase project.
+Showcase project. Test automation for [Saleor](https://github.com/saleor/saleor), an open-source commerce platform, self-hosted from pinned versions: Next.js storefront, React dashboard, GraphQL API.
 
 - **Playwright (TypeScript)**: page objects, fixtures with API-made test data and cleanup, cross-app journeys, visual regression, axe accessibility checks, console-error guard
 - **Cypress**: dashboard e2e (`cy.session`, intercepts, custom axe command) and component tests that mount the storefront's own React components
 - **Flaky-test detection**: retries reported as flaky, a JSON-based flake gate, `@quarantine` tag, nightly burn-in
 - **CI**: GitHub Actions, 3 Playwright shards merged into one report, Allure for both tools
 
-![Containers](docs/diagrams/02-containers.png)
+![Allure overview](docs/screenshots/03-allure-overview.png)
 
-## What is covered
+## Results
+
+Local run on one laptop, Saleor in Docker, storefront `next start`. Showcase numbers.
+
+| Run                                                                            | Result                                                 | Time                                                          |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------- |
+| Playwright blocking suites (setup, unit, storefront, dashboard, journey, a11y) | 36 passed, 0 skipped                                   | 19 to 94 s (2 search tests wait 0 to 60 s for Saleor's index) |
+| Cypress component + e2e                                                        | 12 passed                                              | 35 s                                                          |
+| Burn-in x5, no retries, before fix                                             | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s                                                          |
+| Burn-in x5, no retries, after fix                                              | 116 of 116 passed, 0 flaky                             | 71 s                                                          |
+| CI: 3 Playwright shards (Chrome, Firefox smoke, visual) + Cypress, merged      | 42 passed, 0 flaky                                     | about 11 min wall clock                                       |
+| CI burn-in x5, no retries                                                      | 117 passed, 0 flaky                                    | 5.8 min                                                       |
+| New product to searchable (Saleor beat job)                                    | 40 to 60 s measured                                    |                                                               |
+
+What is covered:
 
 | Suite             | Tests                          | What it checks                                                                                                                                                                          |
 | ----------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -22,15 +36,17 @@ Test automation for [Saleor](https://github.com/saleor/saleor), an open-source c
 | Cypress e2e       | 5                              | dashboard sidebar navigation, a11y, tile search, product page vs API, unknown product                                                                                                   |
 | Unit              | 4                              | flaky-report logic                                                                                                                                                                      |
 
-## Screenshots
+## What testing found
 
-Reports from the latest green CI run (artifact `reports`, Saleor 3.23.54 started inside the job), plus the committed visual baselines.
+Found while building the suite; written up as bug reports in `docs/bugs/`, worked around here.
 
-|                                                                                                                                            |                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| ![Playwright report](docs/screenshots/01-pw-report.png) **Playwright HTML report:** 42 of 42 passed across 3 shards, tags per suite        | ![Test steps](docs/screenshots/02-pw-test-steps.png) **A dashboard test:** fulfil a paid order, every step timed                    |
-| ![Allure overview](docs/screenshots/03-allure-overview.png) **Allure:** 50 test cases from Playwright and Cypress, 100%                    | ![Allure timeline](docs/screenshots/04-allure-timeline.png) **Allure timeline:** workers running in parallel                        |
-| ![PDP baseline](tests/visual/pages.spec.ts-snapshots/storefront-pdp-visual-linux.png) **Visual baseline:** storefront product page (Linux) | ![Dashboard baseline](tests/visual/pages.spec.ts-snapshots/dashboard-login-visual-linux.png) **Visual baseline:** dashboard sign-in |
+1. **Storefront streams stay open.** Home and PDP responses stay open 60 to 90 s, the search page over 300 s, after all content rendered. `load` waits time out.
+2. **Unknown product returns 200, not 404,** and the not-found page carries 3 robots tags: two `noindex`, one `index, follow`.
+3. **Not-found page prefetches `/products`** without locale and channel, which returns 404.
+4. **Search index can stop silently.** With `worker -B`, a worker started before migrations lost its beat process to a missing table and never indexed products again, while one-off tasks kept running. Fixed here with a `migrate` service and a separate `beat` service.
+5. **Accessibility:** storefront fails 3 axe rules (footer contrast, links shown by color only, nested controls in the mega menu); dashboard fails 8 (no `lang`, zoom disabled, unnamed icon buttons, list markup, contrast).
+6. **Missing image fallback:** products without media request `/placeholder.svg`, which returns 404.
+7. **Address form race:** picking a country re-renders the form and can clear fields typed during the re-render (found by burn-in).
 
 ## How it works
 
@@ -46,31 +62,33 @@ Reports from the latest green CI run (artifact `reports`, Saleor 3.23.54 started
 | Baselines       | visual: Linux renders from the Playwright image; a11y: known upstream rules listed with reasons, any new rule fails (ADR 6)                                     |
 | Isolation       | every CI job starts its own Saleor in Docker; versions pinned                                                                                                   |
 
-## Numbers
+## Screenshots
 
-Local run on one laptop, Saleor in Docker, storefront `next start`. Showcase numbers.
+Reports from the latest green CI run (artifact `reports`, Saleor 3.23.54 started inside the job). Committed visual baselines: [storefront product page](tests/visual/pages.spec.ts-snapshots/storefront-pdp-visual-linux.png), [dashboard sign-in](tests/visual/pages.spec.ts-snapshots/dashboard-login-visual-linux.png) (Linux).
 
-| Run                                                                            | Result                                                 | Time                                                          |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------- |
-| Playwright blocking suites (setup, unit, storefront, dashboard, journey, a11y) | 36 passed, 0 skipped                                   | 19 to 94 s (2 search tests wait 0 to 60 s for Saleor's index) |
-| Cypress component + e2e                                                        | 12 passed                                              | 35 s                                                          |
-| Burn-in x5, no retries, before fix                                             | 114 of 116 passed; 2 checkout tests failed 1 of 5 each | 64 s                                                          |
-| Burn-in x5, no retries, after fix                                              | 116 of 116 passed, 0 flaky                             | 71 s                                                          |
-| CI: 3 Playwright shards (Chrome, Firefox smoke, visual) + Cypress, merged      | 42 passed, 0 flaky                                     | about 11 min wall clock                                       |
-| CI burn-in x5, no retries                                                      | 117 passed, 0 flaky                                    | 5.8 min                                                       |
-| New product to searchable (Saleor beat job)                                    | 40 to 60 s measured                                    |                                                               |
+<!-- gallery:screenshots:start -->
+4 screenshots from local runs (showcase, not client data).
 
-## Findings in Saleor
+<table>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/01-pw-report.png"><img src="docs/screenshots/01-pw-report.png" alt="Playwright HTML report: 42 of 42 passed across 3 shards, tags per suite"></a><br><sub>Playwright HTML report: 42 of 42 passed across 3 shards, tags per suite</sub></td><td width="50%" valign="top"><a href="docs/screenshots/02-pw-test-steps.png"><img src="docs/screenshots/02-pw-test-steps.png" alt="A dashboard test: fulfil a paid order, every step timed"></a><br><sub>A dashboard test: fulfil a paid order, every step timed</sub></td></tr>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/03-allure-overview.png"><img src="docs/screenshots/03-allure-overview.png" alt="Allure: 50 test cases from Playwright and Cypress, 100%"></a><br><sub>Allure: 50 test cases from Playwright and Cypress, 100%</sub></td><td width="50%" valign="top"><a href="docs/screenshots/04-allure-timeline.png"><img src="docs/screenshots/04-allure-timeline.png" alt="Allure timeline: workers running in parallel"></a><br><sub>Allure timeline: workers running in parallel</sub></td></tr>
+</table>
+<!-- gallery:screenshots:end -->
 
-Found while building the suite; written up as bug reports in `docs/bugs/`, worked around here.
+## Architecture
 
-1. **Storefront streams stay open.** Home and PDP responses stay open 60 to 90 s, the search page over 300 s, after all content rendered. `load` waits time out.
-2. **Unknown product returns 200, not 404,** and the not-found page carries 3 robots tags: two `noindex`, one `index, follow`.
-3. **Not-found page prefetches `/products`** without locale and channel, which returns 404.
-4. **Search index can stop silently.** With `worker -B`, a worker started before migrations lost its beat process to a missing table and never indexed products again, while one-off tasks kept running. Fixed here with a `migrate` service and a separate `beat` service.
-5. **Accessibility:** storefront fails 3 axe rules (footer contrast, links shown by color only, nested controls in the mega menu); dashboard fails 8 (no `lang`, zoom disabled, unnamed icon buttons, list markup, contrast).
-6. **Missing image fallback:** products without media request `/placeholder.svg`, which returns 404.
-7. **Address form race:** picking a country re-renders the form and can clear fields typed during the re-render (found by burn-in).
+<!-- gallery:architecture:start -->
+Nine draw.io diagrams; source in `docs/diagrams/architecture.drawio`. Click for full size.
+
+<table>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/1-context.png"><img src="docs/diagrams/1-context.png" alt="1. System context"></a><br><sub>1. System context</sub></td><td width="33%" valign="top"><a href="docs/diagrams/2-containers.png"><img src="docs/diagrams/2-containers.png" alt="2. Containers"></a><br><sub>2. Containers</sub></td><td width="33%" valign="top"><a href="docs/diagrams/3-deployment.png"><img src="docs/diagrams/3-deployment.png" alt="3. CI deployment"></a><br><sub>3. CI deployment</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/4-data-flow.png"><img src="docs/diagrams/4-data-flow.png" alt="4. Data flow"></a><br><sub>4. Data flow</sub></td><td width="33%" valign="top"><a href="docs/diagrams/5-sequence.png"><img src="docs/diagrams/5-sequence.png" alt="5. Sequence"></a><br><sub>5. Sequence</sub></td><td width="33%" valign="top"><a href="docs/diagrams/6-use-cases.png"><img src="docs/diagrams/6-use-cases.png" alt="6. Use cases"></a><br><sub>6. Use cases</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/7-modules.png"><img src="docs/diagrams/7-modules.png" alt="7. Modules"></a><br><sub>7. Modules</sub></td><td width="33%" valign="top"><a href="docs/diagrams/8-data-model.png"><img src="docs/diagrams/8-data-model.png" alt="8. ERD"></a><br><sub>8. ERD</sub></td><td width="33%" valign="top"><a href="docs/diagrams/9-state-machines.png"><img src="docs/diagrams/9-state-machines.png" alt="9. State machines"></a><br><sub>9. State machines</sub></td></tr>
+</table>
+<!-- gallery:architecture:end -->
+
+- Diagrams (draw.io, 9 pages): `docs/diagrams/architecture.drawio`, PNGs beside it; source `scripts/generate_diagrams.py`
+- Test plan: `docs/test-plan.md`; test cases: `docs/test-cases.md` (49, traced to spec files); bug reports: `docs/bugs/` (6)
 
 ## Run it
 
@@ -89,13 +107,24 @@ npm run cy:component && npm run cy:run
 - Allure: `npm run report:allure`
 - More: `docs/runbook.md`
 
-## Docs
+## Cloud version
 
-- Diagrams (draw.io, 9 pages): `docs/diagrams/architecture.drawio`, PNGs beside it; source `scripts/generate_diagrams.py`
-- ADRs: `docs/adr/` (tools, system under test, payments, streaming pages, flaky detection, baselines)
-- Test plan: `docs/test-plan.md`; test cases: `docs/test-cases.md` (49, traced to spec files); bug reports: `docs/bugs/` (6)
+No cloud deployment. Every CI job starts its own Saleor in Docker; versions pinned.
 
-## Next
+## Decisions
+
+<!-- gallery:decisions:start -->
+- [1. Playwright for most suites, Cypress for dashboard e2e and components](docs/adr/0001-tools-playwright-and-cypress.md)
+- [2. Saleor under test: pinned images, storefront built from a pinned commit](docs/adr/0002-system-under-test.md)
+- [3. Order journeys pay through the API with Saleor's dummy gateway](docs/adr/0003-payments-through-dummy-gateway.md)
+- [4. Storefront navigation waits for the first byte, then for elements](docs/adr/0004-navigation-on-streaming-pages.md)
+- [5. Flaky tests: measured from results, gated, quarantined by tag](docs/adr/0005-flaky-test-detection.md)
+- [6. Visual and accessibility baselines](docs/adr/0006-visual-and-a11y-baselines.md)
+<!-- gallery:decisions:end -->
+
+## Limits
+
+Not done yet:
 
 - Self-host the Saleor Dummy Payment App to cover the Pay button in the UI
 - Run burn-in history across nights into the flaky report (trend per test)
